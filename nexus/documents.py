@@ -14,7 +14,9 @@ from .database import get_db
 from .errors import ApiError
 from .extraction import extract_pages
 from .models import Chunk, Document, User, utcnow
-from .schemas import DocumentListResponse, DocumentResponse
+from .schemas import DocumentListResponse, DocumentResponse, QueryRequest, QueryResponse
+from .search.embedding import embed, serialize
+from .search.service import SearchService
 
 router = APIRouter()
 
@@ -112,6 +114,7 @@ def upload_document(
                 page_start=chunk.page_start,
                 page_end=chunk.page_end,
                 token_count=chunk.token_count,
+                embedding=serialize(embed(chunk.text)),
             )
         )
     log_action(
@@ -178,6 +181,19 @@ def delete_document(
 
 @router.post("/query")
 def query(
+    body: QueryRequest,
     user: User = Depends(get_current_user),
-) -> None:
-    raise ApiError(501, "not_implemented", "Sorgu servisi NX-S1-002 ile açılacaktır.")
+    db: Session = Depends(get_db),
+) -> QueryResponse:
+    if not body.query.strip():
+        raise ApiError(400, "invalid_query", "Sorgu boş olamaz.")
+    service = SearchService(db)
+    result = service.search(body.query.strip(), user.role, top_k=body.top_k)
+    log_action(db, user.id, "query", "success", resource=result["query_id"])
+    db.commit()
+    return QueryResponse(
+        query_id=result["query_id"],
+        answer=result["answer"],
+        citations=result["citations"],
+        retrieved=result["retrieved"],
+    )

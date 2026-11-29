@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from .search.embedding import serialize
+
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
@@ -63,6 +65,7 @@ class Chunk(Base):
     page_start: Mapped[int] = mapped_column(Integer, nullable=False)
     page_end: Mapped[int] = mapped_column(Integer, nullable=False)
     token_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    embedding: Mapped[str] = mapped_column(Text, nullable=False, default=serialize([]))
 
     document: Mapped["Document"] = relationship(back_populates="chunks")
 
@@ -77,4 +80,3 @@ class AuditLog(Base):
     outcome: Mapped[str] = mapped_column(String(16), nullable=False)
     timestamp: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     detail: Mapped[dict | None] = mapped_column(JSON, nullable=True)
-

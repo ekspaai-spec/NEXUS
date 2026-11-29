@@ -46,3 +46,30 @@ class DocumentListResponse(BaseModel):
     page: int
     page_size: int
 
+
+class QueryRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=1000)
+    top_k: int = Field(default=5, ge=1, le=20)
+
+
+class Citation(BaseModel):
+    doc_id: str
+    chunk_id: str
+    page_start: int
+    page_end: int
+    title: str
+
+
+class RetrievedChunk(BaseModel):
+    chunk_id: str
+    doc_id: str
+    score: float
+    page_start: int
+    page_end: int
+
+
+class QueryResponse(BaseModel):
+    query_id: str
+    answer: str
+    citations: list[Citation]
+    retrieved: list[RetrievedChunk]
