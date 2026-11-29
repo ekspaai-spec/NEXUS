@@ -20,6 +20,11 @@ from .search.service import SearchService
 
 router = APIRouter()
 
+
+@router.get("/health")
+def health() -> dict:
+    return {"status": "ok"}
+
 _ALLOWED_SUFFIXES = {"pdf", "txt", "docx"}
 _VALID_CLASSIFICATIONS = {item.value for item in Classification}
 
