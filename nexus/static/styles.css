@@ -1,0 +1,81 @@
+body {
+  font-family: system-ui, sans-serif;
+  margin: 0 auto;
+  max-width: 720px;
+  padding: 0 1rem;
+  color: #1a1a2e;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 1px solid #ddd;
+  padding: 0.5rem 0;
+}
+
+header h1 {
+  font-size: 1.2rem;
+  margin-right: auto;
+}
+
+#role-badge {
+  background: #eef;
+  border-radius: 4px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+form label {
+  font-size: 0.9rem;
+}
+
+input, select, button {
+  font: inherit;
+  padding: 0.4rem;
+}
+
+button {
+  background: #2f4f7f;
+  border: none;
+  border-radius: 4px;
+  color: white;
+  cursor: pointer;
+}
+
+.error {
+  color: #b00020;
+}
+
+#citation-list {
+  padding-left: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+#citation-list button {
+  text-align: left;
+  background: #eef2f7;
+  color: #1a1a2e;
+}
+
+#chunk-text {
+  background: #f6f6f9;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  padding: 0.8rem;
+  white-space: pre-wrap;
+}
+
+section {
+  margin-bottom: 1.5rem;
+}

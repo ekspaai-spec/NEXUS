@@ -14,7 +14,13 @@ from .database import get_db
 from .errors import ApiError
 from .extraction import extract_pages
 from .models import Chunk, Document, User, utcnow
-from .schemas import DocumentListResponse, DocumentResponse, QueryRequest, QueryResponse
+from .schemas import (
+    ChunkResponse,
+    DocumentListResponse,
+    DocumentResponse,
+    QueryRequest,
+    QueryResponse,
+)
 from .search.embedding import embed, serialize
 from .search.service import SearchService
 
@@ -196,4 +202,28 @@ def query(
         answer=result["answer"],
         citations=result["citations"],
         retrieved=result["retrieved"],
+    )
+
+
+@router.get("/chunks/{chunk_id}", response_model=ChunkResponse)
+def get_chunk(
+    chunk_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ChunkResponse:
+    chunk = db.get(Chunk, chunk_id)
+    if chunk is None:
+        raise ApiError(404, "not_found", "Parça bulunamadı.")
+    document = db.get(Document, chunk.doc_id)
+    if document is None or document.deleted:
+        raise ApiError(404, "not_found", "Belge bulunamadı.")
+    _check_read_access(db, document, user)
+    return ChunkResponse(
+        chunk_id=chunk.id,
+        doc_id=document.id,
+        title=document.title,
+        seq=chunk.seq,
+        page_start=chunk.page_start,
+        page_end=chunk.page_end,
+        text=chunk.text,
     )
