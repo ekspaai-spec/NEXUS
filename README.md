@@ -5,7 +5,7 @@ EKS-PA NEXUS — kaynak bağımsız Kurumsal Anlam Katmanı. On-premise ve air-g
 ## Sprint 1 Durumu
 
 - **NX-S1-001 (tamamlandı):** Belge alım servisi, rol bazlı erişim (RBAC), JWT oturum, denetim kaydı.
-- **NX-S1-002 (tamamlandı):** Hibrit arama (BM25 + yoğun vektör, ağırlıklı RRF 1.0/0.5), sorgu öncesi erişim filtresi ve atıflı çıkarımsal yanıt. Değerlendirme `NEXUS_JWT_SECRET=... python -m evaluation.run_eval`: Recall@5 1.000, MRR@10 0.948, nDCG@10 0.948 (sıralamadan bağımsız qrels etiketleriyle); gecikme p95 servis 64.8 ms / HTTP uçtan uca 88.7 ms (sentetik set, 10 belge / 20 parça / 50 sorgu).
+- **NX-S1-002 (tamamlandı):** Hibrit arama (BM25 + yoğun vektör, ağırlıklı RRF 1.0/0.5), sorgu öncesi erişim filtresi ve atıflı çıkarımsal yanıt. Değerlendirme `NEXUS_JWT_SECRET=... python -m evaluation.run_eval` (sıralamadan bağımsız qrels; Recall@5 ilk 5 sonuçla, nDCG@10 tüm ilgili etiketlerle ideal sıralama): hibrit Recall@5 0.990, MRR@10 0.948, nDCG@10 0.948; gecikme p95 servis 70.9 ms / HTTP uçtan uca 83.7 ms (sentetik set, 10 belge / 20 parça / 50 sorgu).
 - **NX-S1-003/004/005:** Sırasıyla arayüz, air-gap paketleme ve bağımsız doğrulama.
 
 ## Kurulum

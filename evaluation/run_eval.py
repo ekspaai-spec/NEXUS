@@ -102,17 +102,19 @@ def run_evaluation() -> dict:
         candidates, _, _, fused = service.rank_all(query.text, "admin")
         return _ranking_keys(candidates, [position for position, _ in fused])
 
-    def evaluate(ranking_fn, k: int = 10) -> tuple[float, float, float]:
+    def evaluate(ranking_fn) -> tuple[float, float, float]:
         recalls, mrrs, ndcgs = [], [], []
         for query in queries:
             keys = ranking_fn(query)
             relevant = qrels.relevant[query.text]
             total_relevant = len(relevant)
-            flags = [key in relevant for key in keys[:k]]
-            padded = flags + [False] * (min(total_relevant, k) - len(flags))
-            recalls.append(recall_at_k(padded, k, total_relevant=total_relevant))
-            mrrs.append(mrr_at_k(padded, k))
-            ndcgs.append(ndcg_at_k(padded, k))
+            recall_flags = [key in relevant for key in keys[:5]]
+            rank_flags = [key in relevant for key in keys[:10]]
+            recall_pad = recall_flags + [False] * (min(total_relevant, 5) - len(recall_flags))
+            rank_pad = rank_flags + [False] * (min(total_relevant, 10) - len(rank_flags))
+            recalls.append(recall_at_k(recall_pad, 5, total_relevant=total_relevant))
+            mrrs.append(mrr_at_k(rank_pad, 10))
+            ndcgs.append(ndcg_at_k(rank_pad, 10, total_relevant=total_relevant))
         return (
             sum(recalls) / len(recalls),
             sum(mrrs) / len(mrrs),
