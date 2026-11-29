@@ -29,11 +29,11 @@ API temel adresi: `http://localhost:8000/api/v1`
 | Değişken | Varsayılan | Açıklama |
 |---|---|---|
 | `NEXUS_DATABASE_URL` | `sqlite:///./nexus.db` | SQLAlchemy bağlantısı; PostgreSQL'e geçiş için değiştirilir. |
-| `NEXUS_JWT_SECRET` | `dev-only-secret-change-me` | JWT imza anahtarı; üretimde mutlaka ortamdan verilmelidir. |
+| `NEXUS_JWT_SECRET` | yok | JWT imza anahtarı; en az 32 karakter. Tanımsız/geçersizse ve demo modu kapalıysa uygulama başlamayı reddeder. |
 | `NEXUS_ACCESS_TOKEN_MINUTES` | `60` | Erişim jetonu ömrü (dakika). |
 | `NEXUS_MAX_UPLOAD_MB` | `25` | Maksimum belge boyutu. |
 | `NEXUS_CHUNK_MAX_WORDS` | `400` | Parça başına maksimum kelime. |
-| `NEXUS_SEED_DEMO_USERS` | `1` | Boş veritabanında demo kullanıcıları oluşturur; gerçek kurulumda `0` yapın. |
+| `NEXUS_SEED_DEMO_USERS` | `0` | `1` iken boş veritabanında demo kullanıcıları oluşturur ve varsayılan JWT anahtarına izin verir; yalnız demo için. |
 
 ## Demo Kullanıcıları (yalnız demo)
 
@@ -79,4 +79,3 @@ tests/            # RBAC, oturum, parçalama testleri
 ## Air-Gap Notu
 
 Tüm bağımlılıklar pip ile kurulabilir paketlerdir; harici SaaS çağrısı yoktur. Air-gap paketleme (imajlar, çevrimdışı ağırlıklar) NX-S1-004 kapsamındadır.
-

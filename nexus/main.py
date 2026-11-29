@@ -3,9 +3,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 
+from . import config as app_config
+from . import database as database_module
 from .auth import router as auth_router
-from .config import DEMO_PASSWORD, SEED_DEMO_USERS
-from .database import SessionLocal, get_db, init_db
+from .config import DEMO_PASSWORD, validate_config
+from .database import get_db
 from .documents import router as documents_router
 from .errors import ApiError, api_error_handler, validation_error_handler
 from .models import User
@@ -16,8 +18,8 @@ def _build_lifespan(initialize_db: bool):
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         if initialize_db:
-            init_db()
-            if SEED_DEMO_USERS:
+            database_module.init_db()
+            if app_config.SEED_DEMO_USERS:
                 _seed_demo_users()
         yield
 
@@ -25,7 +27,7 @@ def _build_lifespan(initialize_db: bool):
 
 
 def _seed_demo_users() -> None:
-    db = SessionLocal()
+    db = database_module.SessionLocal()
     try:
         if db.query(User).count() > 0:
             return
@@ -47,6 +49,7 @@ def _seed_demo_users() -> None:
 
 
 def create_app(initialize_db: bool = True) -> FastAPI:
+    validate_config()
     app = FastAPI(
         title="NEXUS API",
         version="0.1.0",
