@@ -73,3 +73,13 @@ class QueryResponse(BaseModel):
     answer: str
     citations: list[Citation]
     retrieved: list[RetrievedChunk]
+
+
+class ChunkResponse(BaseModel):
+    chunk_id: str
+    doc_id: str
+    title: str
+    seq: int
+    page_start: int
+    page_end: int
+    text: str
