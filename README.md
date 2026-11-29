@@ -36,6 +36,10 @@ API temel adresi: `http://localhost:8000/api/v1`
 | `NEXUS_CHUNK_MAX_WORDS` | `400` | Parça başına maksimum kelime. |
 | `NEXUS_SEED_DEMO_USERS` | `0` | `1` iken boş veritabanında demo kullanıcıları oluşturur ve varsayılan JWT anahtarına izin verir; yalnız demo için. |
 
+## Air-Gap Kurulum
+
+Paketleme yapıları `deploy/` altındadır: bağlantılı makinede `deploy/build-bundle.sh` tekerlekleri ve SHA256 manifestini üretir; air-gap makinede `deploy/install.sh` `--no-index` ile yalnız yerel tekerleklerden kurar. Ayrıntılar için `deploy/README.md`.
+
 ## Demo Kullanıcıları (yalnız demo)
 
 `NEXUS_SEED_DEMO_USERS=1` iken ilk başlatmada oluşturulur; parolalar `nexus-demo-password`:
