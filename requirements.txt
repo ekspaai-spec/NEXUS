@@ -9,4 +9,4 @@ python-multipart>=0.0.9
 
 # Geliştirme
 pytest>=8.0
-
+httpx2>=2.10,<3.0
