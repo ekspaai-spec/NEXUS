@@ -43,7 +43,9 @@
 
 ## Doğrulama Durumu
 
-- Tekerlek paketleri bu depoya dahildir (`deploy/wheels/`); kurulum `--no-index` ile tamamen yereldir.
+- Tekerlek paketleri bu depoya dahildir (`deploy/wheels/`); `SHA256SUMS` doğrulaması 32/32 OK (nx-s1-integration dalı).
+- `install.sh` (--no-index) birleşik dalda tekrar koşuldu; smoke: health + oturum + yükleme + sorgu + atıf ucu 200.
+- Gerçek ağ ad alanı izolasyonu (unshare) bu sandbox'ta salt-okunur /proc nedeniyle denenemedi; pip `--no-index` ağ G/Ç'sini yapısal olarak engeller. QA'da `unshare -n` ile tekrarlanmalı.
 - İmaj boyutu hedefi ≤ 8 GB: python:3.12-slim tabanı + bağımlılıklar ~1 GB.
-- Konteyner imaj derlemesi bu sandbox'ta Docker daemon olmadığından doğrulanamadı; air-gap QA adımında tekrarlanmalı (açık risk).
+- Konteyner imaj derlemesi bu sandbox'ta Docker daemon olmadığından doğrulanamadı; air-gap QA adımında açık kontrol olarak tekrarlanmalı.
 - Uygulama internete hiçbir istek göndermez; LLM/embedding bileşenleri yereldir.
