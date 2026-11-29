@@ -47,3 +47,7 @@ def stem(token: str) -> str:
 
 def analyze(text: str) -> list[str]:
     return [stem(token) for token in tokenize(text)]
+
+
+def normalize_text(text: str) -> str:
+    return text.lower().replace("\u0307", "").translate(DIACRITIC_TABLE)

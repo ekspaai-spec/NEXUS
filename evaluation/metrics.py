@@ -1,8 +1,8 @@
 import math
 
 
-def recall_at_k(relevance: list[bool], k: int) -> float:
-    total_relevant = sum(relevance)
+def recall_at_k(relevance: list[bool], k: int, total_relevant: int | None = None) -> float:
+    total_relevant = total_relevant if total_relevant is not None else sum(relevance)
     if total_relevant == 0:
         return 0.0
     hits = sum(1 for flag in relevance[:k] if flag)

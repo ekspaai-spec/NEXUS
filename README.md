@@ -5,7 +5,7 @@ EKS-PA NEXUS — kaynak bağımsız Kurumsal Anlam Katmanı. On-premise ve air-g
 ## Sprint 1 Durumu
 
 - **NX-S1-001 (tamamlandı):** Belge alım servisi, rol bazlı erişim (RBAC), JWT oturum, denetim kaydı.
-- **NX-S1-002 (tamamlandı):** Hibrit arama (BM25 + yoğun vektör, ağırlıklı RRF 1.0/0.5), sorgu öncesi erişim filtresi ve atıflı çıkarımsal yanıt. Değerlendirme: `python -m evaluation.run_eval` — Recall@5 1.000, MRR@10 0.948, nDCG@10 0.948, p95 ≈ 64 ms (sentetik set, 10 belge / 20 parça / 50 sorgu).
+- **NX-S1-002 (tamamlandı):** Hibrit arama (BM25 + yoğun vektör, ağırlıklı RRF 1.0/0.5), sorgu öncesi erişim filtresi ve atıflı çıkarımsal yanıt. Değerlendirme `NEXUS_JWT_SECRET=... python -m evaluation.run_eval`: Recall@5 1.000, MRR@10 0.948, nDCG@10 0.948 (sıralamadan bağımsız qrels etiketleriyle); gecikme p95 servis 64.8 ms / HTTP uçtan uca 88.7 ms (sentetik set, 10 belge / 20 parça / 50 sorgu).
 - **NX-S1-003/004/005:** Sırasıyla arayüz, air-gap paketleme ve bağımsız doğrulama.
 
 ## Kurulum
@@ -56,6 +56,7 @@ API temel adresi: `http://localhost:8000/api/v1`
 - Hesap kilitleme: 5 başarısız denemeden sonra 15 dakika (veritabanı tabanlı).
 - Yoğun vektör kanalı: özellik karmalemeli TF-IDF (4096 boyut, kelime + bigram + 4-5 karakter önek) — sözcüksel bir yer tutucudur. Gerçek nöral embedding modeli (ADR-005) hedef donanım doğrulamasından sonra değiştirilir; bu açık bir varsayımdır.
 - RRF kanal ağırlıkları (1.0 BM25 / 0.5 yoğun) sentetik kabul setinde kalibre edilmiştir; gerçek veriyle yeniden ayarlanması gerekir.
+- Şema yükseltme: başlangıçta `run_migrations()` eksik `chunks.embedding` kolonunu ekler ve boş embedding'leri metinden geri doldurur; NX-S1-001 veritabanları veri kaybı olmadan yükseltilir (`tests/test_migrations.py`).
 
 ## Proje Yapısı
 

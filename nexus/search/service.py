@@ -21,6 +21,7 @@ class ChunkCandidate:
     chunk_id: str
     doc_id: str
     title: str
+    seq: int
     text: str
     page_start: int
     page_end: int
@@ -43,6 +44,7 @@ class SearchService:
                 chunk_id=chunk.id,
                 doc_id=document.id,
                 title=document.title,
+                seq=chunk.seq,
                 text=chunk.text,
                 page_start=chunk.page_start,
                 page_end=chunk.page_end,

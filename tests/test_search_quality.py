@@ -10,7 +10,8 @@ def test_hybrid_search_meets_quality_targets():
     assert hybrid_recall >= 0.80
     assert hybrid_mrr >= 0.70
     assert hybrid_ndcg >= 0.75
-    assert evaluation["p95_latency_ms"] <= 15000
+    assert evaluation["service_p95_ms"] <= 15000
+    assert evaluation["http_p95_ms"] <= 15000
 
     assert hybrid_recall >= dense_recall
     assert hybrid_mrr >= dense_mrr

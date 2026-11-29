@@ -1,18 +1,26 @@
+import math
 import sys
 import time
 
-from sqlalchemy import create_engine
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from nexus.models import Base, Chunk, Document
 from nexus.chunking import chunk_pages
+from nexus.main import create_app
+from nexus.models import Base, Chunk, Document, User
 from nexus.search.embedding import embed, serialize
 from nexus.search.service import SearchService
+from nexus.security import hash_password
 
 from evaluation.corpus import build_corpus
+from evaluation.metrics import mrr_at_k, ndcg_at_k, recall_at_k
+from evaluation.qrels import build_qrels
 from evaluation.queries import build_queries
-from evaluation.metrics import recall_at_k, mrr_at_k, ndcg_at_k
+
+
+ChunkKey = tuple[str, int]
 
 
 def build_session():
@@ -35,8 +43,7 @@ def build_session():
         )
         session.add(document)
         session.flush()
-        pages = [(1, doc.text)]
-        for chunk in chunk_pages(pages, max_words=400):
+        for chunk in chunk_pages([(1, doc.text)], max_words=400):
             session.add(
                 Chunk(
                     doc_id=document.id,
@@ -48,95 +55,120 @@ def build_session():
                     embedding=serialize(embed(chunk.text)),
                 )
             )
+    session.add(
+        User(
+            username="eval-admin",
+            password_hash=hash_password("parola-eval-123"),
+            role="admin",
+        )
+    )
     session.commit()
     return session
 
 
-def normalize(text: str) -> str:
-    from nexus.search.tokenizer import DIACRITIC_TABLE
-
-    return text.lower().replace("\u0307", "").translate(DIACRITIC_TABLE)
-
-
-def relevance_flags(query, ranking, candidates, k):
-    entries = ranking if (ranking and isinstance(ranking[0], tuple)) else [(pos, 0.0) for pos in ranking]
-    flags = []
-    expected_phrase = normalize(query.expected_phrase)
-    expected_title = query.expected_title
-    for position, _ in entries[:k]:
-        candidate = candidates[position]
-        relevant = candidate.title == expected_title and expected_phrase in normalize(candidate.text)
-        flags.append(relevant)
-    return flags
+def all_chunk_keys(session) -> list[tuple[str, int, str]]:
+    rows = session.execute(
+        select(Chunk, Document).join(Document, Chunk.doc_id == Document.id)
+    ).all()
+    return [(document.title, chunk.seq, chunk.text) for chunk, document in rows]
 
 
-def evaluate_config(service, queries, candidates, ranking_fn, k):
-    recalls, mrrs, ndcgs = [], [], []
-    for query in queries:
-        ranking = ranking_fn(query)
-        relevance = relevance_flags(query, ranking, candidates, k)
-        entries = ranking if (ranking and isinstance(ranking[0], tuple)) else [(pos, 0.0) for pos in ranking]
-        total_relevant = sum(
-            1
-            for position, _ in entries
-            if candidates[position].title == query.expected_title
-            and normalize(query.expected_phrase) in normalize(candidates[position].text)
-        )
-        ideal_relevance = relevance + [False] * (min(total_relevant, k) - len(relevance))
-        recalls.append(recall_at_k(ideal_relevance, k))
-        mrrs.append(mrr_at_k(ideal_relevance, k))
-        ndcgs.append(ndcg_at_k(ideal_relevance, k))
-    return (
-        sum(recalls) / len(recalls),
-        sum(mrrs) / len(mrrs),
-        sum(ndcgs) / len(ndcgs),
-    )
+def _p95(latencies_ms: list[float]) -> float:
+    ordered = sorted(latencies_ms)
+    index = max(math.ceil(len(ordered) * 0.95) - 1, 0)
+    return ordered[index]
+
+
+def _ranking_keys(candidates, ranking) -> list[ChunkKey]:
+    return [(candidates[position].title, candidates[position].seq) for position in ranking]
 
 
 def run_evaluation() -> dict:
     session = build_session()
     service = SearchService(session)
     queries = build_queries()
+    chunks = all_chunk_keys(session)
+    qrels = build_qrels(queries, chunks)
 
-    def bm25_ranking_fn(query):
-        _, bm25, _, _ = service.rank_all(query.text, "admin")
-        return bm25
+    def bm25_keys(query):
+        candidates, bm25, _, _ = service.rank_all(query.text, "admin")
+        return _ranking_keys(candidates, bm25)
 
-    def dense_ranking_fn(query):
-        _, _, dense, _ = service.rank_all(query.text, "admin")
-        return dense
+    def dense_keys(query):
+        candidates, _, dense, _ = service.rank_all(query.text, "admin")
+        return _ranking_keys(candidates, dense)
 
-    def hybrid_ranking_fn(query):
-        _, _, _, fused = service.rank_all(query.text, "admin")
-        return fused
+    def hybrid_keys(query):
+        candidates, _, _, fused = service.rank_all(query.text, "admin")
+        return _ranking_keys(candidates, [position for position, _ in fused])
 
-    sample_rank = hybrid_ranking_fn(queries[0])
-    sample_candidates, _, _, _ = service.rank_all(queries[0].text, "admin")
-    k = 10
-    results = {}
-    for name, fn in (("BM25", bm25_ranking_fn), ("Yoğun Vektor", dense_ranking_fn), ("Hibrit (RRF)", hybrid_ranking_fn)):
-        results[name] = evaluate_config(service, queries, sample_candidates, fn, k)
+    def evaluate(ranking_fn, k: int = 10) -> tuple[float, float, float]:
+        recalls, mrrs, ndcgs = [], [], []
+        for query in queries:
+            keys = ranking_fn(query)
+            relevant = qrels.relevant[query.text]
+            total_relevant = len(relevant)
+            flags = [key in relevant for key in keys[:k]]
+            padded = flags + [False] * (min(total_relevant, k) - len(flags))
+            recalls.append(recall_at_k(padded, k, total_relevant=total_relevant))
+            mrrs.append(mrr_at_k(padded, k))
+            ndcgs.append(ndcg_at_k(padded, k))
+        return (
+            sum(recalls) / len(recalls),
+            sum(mrrs) / len(mrrs),
+            sum(ndcgs) / len(ndcgs),
+        )
 
-    latencies = []
+    results = {
+        "BM25": evaluate(bm25_keys),
+        "Yoğun Vektor": evaluate(dense_keys),
+        "Hibrit (RRF)": evaluate(hybrid_keys),
+    }
+
+    service_latencies = []
     for query in queries:
         start = time.perf_counter()
         service.search(query.text, "admin", top_k=5)
-        latencies.append(time.perf_counter() - start)
-    latencies.sort()
-    p95 = latencies[int(len(latencies) * 0.95) - 1 if len(latencies) > 1 else 0]
+        service_latencies.append((time.perf_counter() - start) * 1000)
+
+    app = create_app(initialize_db=False)
+    from nexus.database import get_db
+
+    def override_get_db():
+        yield session
+
+    app.dependency_overrides[get_db] = override_get_db
+    client = TestClient(app)
+    login_response = client.post(
+        "/api/v1/auth/login",
+        json={"username": "eval-admin", "password": "parola-eval-123"},
+    )
+    token = login_response.json()["access_token"]
+    http_latencies = []
+    for query in queries:
+        start = time.perf_counter()
+        response = client.post(
+            "/api/v1/query",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"query": query.text, "top_k": 5},
+        )
+        elapsed = (time.perf_counter() - start) * 1000
+        assert response.status_code == 200, response.text
+        http_latencies.append(elapsed)
 
     return {
         "document_count": len(build_corpus()),
         "query_count": len(queries),
-        "chunk_count": len(sample_candidates),
+        "chunk_count": len(chunks),
         "results": results,
-        "p95_latency_ms": p95 * 1000,
+        "service_p95_ms": _p95(service_latencies),
+        "http_p95_ms": _p95(http_latencies),
     }
 
 
 def main() -> int:
     evaluation = run_evaluation()
-    print("== NX-S1-002 Degerlendirme Sonuclari ==")
+    print("== NX-S1-002 Degerlendirme Sonuclari (qrels tabanli) ==")
     print(
         f"Belge sayisi: {evaluation['document_count']}  |  "
         f"Sorgu sayisi: {evaluation['query_count']}  |  "
@@ -145,14 +177,21 @@ def main() -> int:
     print()
     print("| Metrik | BM25 | Yogun Vektor | Hibrit (RRF) | Hedef (Hibrit) |")
     print("|---|---|---|---|---|")
-    targets = {"Recall@5": 0.80, "MRR@10": 0.70, "nDCG@10": 0.75}
+    targets = ["0.80", "0.70", "0.75"]
     labels = ["Recall@5", "MRR@10", "nDCG@10"]
     for index, label in enumerate(labels):
         bm25_value = evaluation["results"]["BM25"][index]
         dense_value = evaluation["results"]["Yoğun Vektor"][index]
         hybrid_value = evaluation["results"]["Hibrit (RRF)"][index]
-        print(f"| {label} | {bm25_value:.3f} | {dense_value:.3f} | {hybrid_value:.3f} | >= {targets[label]:.2f} |")
-    print(f"| Sorgu gecikmesi p95 | - | - | {evaluation['p95_latency_ms']:.1f} ms | <= 15000 ms |")
+        print(
+            f"| {label} | {bm25_value:.3f} | {dense_value:.3f} | {hybrid_value:.3f} "
+            f"| >= {targets[index]} |"
+        )
+    print()
+    print("| Gecikme | p95 | Hedef |")
+    print("|---|---|---|")
+    print(f"| Servis (arama + yanit) | {evaluation['service_p95_ms']:.1f} ms | <= 15000 ms |")
+    print(f"| HTTP uctan uca (ASGI) | {evaluation['http_p95_ms']:.1f} ms | <= 15000 ms |")
     return 0
 
 
